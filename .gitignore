@@ -1,0 +1,9 @@
+﻿# Données et modèles lourds
+data/
+models/*.pkl
+logs/*.json
+
+# Environnement Python
+.venv/
+__pycache__/
+*.pyc
