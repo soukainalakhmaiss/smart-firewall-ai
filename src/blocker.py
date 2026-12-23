@@ -18,8 +18,13 @@ def load_alerts() -> list[dict]:
             return []
 
 
-def save_alert(src_ip: str, dst_port: int, confidence: float, action: str, attack_type: str = "Anomalie"):
+def save_alerts(alerts: list[dict]):
     os.makedirs("logs", exist_ok=True)
+    with open(ALERTS_FILE, "w", encoding="utf-8") as f:
+        json.dump(alerts[:500], f, indent=2, ensure_ascii=False)
+
+
+def save_alert(src_ip: str, dst_port: int, confidence: float, action: str, attack_type: str = "Anomalie"):
     alerts = load_alerts()
     alerts.insert(0, {
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -29,8 +34,7 @@ def save_alert(src_ip: str, dst_port: int, confidence: float, action: str, attac
         "attack_type": attack_type,
         "action": action,
     })
-    with open(ALERTS_FILE, "w", encoding="utf-8") as f:
-        json.dump(alerts[:500], f, indent=2, ensure_ascii=False)
+    save_alerts(alerts)
 
 
 def block_ip(src_ip: str, dst_port: int, confidence: float, timeout: str = "10m", attack_type: str = "Anomalie") -> str:
@@ -58,10 +62,18 @@ def block_ip(src_ip: str, dst_port: int, confidence: float, timeout: str = "10m"
 
 def unblock_ip(src_ip: str) -> bool:
     if platform.system() == "Linux":
-        res = subprocess.run(
+        subprocess.run(
             ["sudo", "nft", "delete", "element", "inet", "smartfw", "blacklist", f"{{ {src_ip} }}"],
             capture_output=True,
             text=True,
         )
-        return res.returncode == 0
+    alerts = load_alerts()
+    for a in alerts:
+        if a["src_ip"] == src_ip and "BLOCKED" in a["action"]:
+            a["action"] = "UNBLOCKED (manuel)"
+    save_alerts(alerts)
     return True
+
+
+def clear_alerts():
+    save_alerts([])
